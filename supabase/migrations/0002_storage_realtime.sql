@@ -17,4 +17,4 @@ create policy foto_admin_eliminazione on storage.objects for delete to authentic
 alter publication supabase_realtime add table public.richieste;
 
 -- Primo amministratore (gli altri si abilitano dall'app: Impostazioni → Amministratori).
-insert into public.admin_email (email) values ('itf35eglinafb@gmail.com') on conflict do nothing;
+insert into public.admin_email (email) values ('itdetf35eglinafb@gmail.com') on conflict do nothing;

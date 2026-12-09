@@ -1,6 +1,3 @@
-/**
- * Logo della RMI mostrato nella pagina iniziale.
- * Per cambiarlo: salva l'immagine in assets/images/logo-rmi.png e sostituisci `null` con
- * require('@/assets/images/logo-rmi.png').
- */
-export const LOGO_RMI: number | null = null;
+/** Logo della RMI mostrato nella pagina iniziale (assets/images/logo-rmi.png, 435×600). */
+export const LOGO_RMI: number | null = require('@/assets/images/logo-rmi.png');
+export const LOGO_PROPORZIONE = 435 / 600;

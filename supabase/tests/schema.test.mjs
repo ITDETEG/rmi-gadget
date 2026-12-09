@@ -18,11 +18,11 @@ await db.exec(`
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant all on sequences to anon, authenticated;
   insert into auth.users values
-    ('${ADMIN}', 'ITF35EglinAFB@gmail.com', now()),
+    ('${ADMIN}', 'ITDETF35EglinAFB@gmail.com', now()),
     ('${ESTRANEO}', 'curioso@example.com', now());
 `);
 await db.exec(readFileSync(new URL('../migrations/0001_gadget_rmi.sql', import.meta.url), 'utf8'));
-await db.exec(`insert into public.admin_email (email) values ('itf35eglinafb@gmail.com');`);
+await db.exec(`insert into public.admin_email (email) values ('itdetf35eglinafb@gmail.com');`);
 
 async function come(ruolo, uid, sql, params = []) {
   await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ''}', false); set role ${ruolo};`);
@@ -119,7 +119,7 @@ assert.equal(Number((await admin('select giacenza from public.gadget_scorte wher
 const dest = (await admin('select * from public.riepilogo_destinatari()')).rows.map((r) => r.destinatario);
 assert.ok(dest.includes('Ten. Bianchi') && dest.includes('Magg. Rossi'));
 assert.ok((await admin('select * from public.destinatari_recenti(5)')).rows.length > 0);
-await assert.rejects(admin(`select public.rimuovi_admin('itf35eglinafb@gmail.com')`), /te stesso/);
+await assert.rejects(admin(`select public.rimuovi_admin('itdetf35eglinafb@gmail.com')`), /te stesso/);
 await admin(`select public.aggiungi_admin('Curioso@Example.com')`);
 assert.equal(await val(estraneo('select public.is_admin()')), true);
 await admin(`select public.rimuovi_admin('curioso@example.com')`);

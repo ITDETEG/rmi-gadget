@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Icon, T } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { LOGO_RMI } from '@/constants/logo';
+import { LOGO_PROPORZIONE, LOGO_RMI } from '@/constants/logo';
 import { useAuth } from '@/providers/auth-provider';
 
 export default function Benvenuto() {
@@ -35,7 +35,7 @@ export default function Benvenuto() {
           {LOGO_RMI ? (
             <Image
               source={LOGO_RMI}
-              style={styles.logo}
+              style={{ height: 190, width: 190 * LOGO_PROPORZIONE }}
               contentFit="contain"
               accessibilityLabel="Logo della Rappresentanza Militare Italiana"
             />
