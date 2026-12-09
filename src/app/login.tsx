@@ -11,7 +11,7 @@ type Modo = 'accedi' | 'registrati' | 'recupera';
 
 export default function Login() {
   const c = useTheme();
-  const { login, registrati, recuperaPassword } = useAuth();
+  const { login, registrati, recuperaPassword, scartoMinuti } = useAuth();
   const [modo, setModo] = useState<Modo>('accedi');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -91,6 +91,18 @@ export default function Login() {
             {testi[modo].spiega}
           </T>
         </Card>
+
+        {Math.abs(scartoMinuti) >= 2 ? (
+          <Card style={{ marginBottom: Spacing.three, backgroundColor: c.warningBg, borderColor: c.warning }}>
+            <T variant="callout" color={c.warning}>
+              L’orologio di questo dispositivo è {scartoMinuti < 0 ? 'avanti' : 'indietro'} di circa{' '}
+              {Math.abs(scartoMinuti) >= 90
+                ? `${Math.round(Math.abs(scartoMinuti) / 60)} ore`
+                : `${Math.abs(scartoMinuti)} minuti`}
+              . L’app lo compensa, ma conviene correggerlo (impostazioni di data e ora: “Imposta automaticamente”).
+            </T>
+          </Card>
+        ) : null}
 
         <Field
           label="Email"

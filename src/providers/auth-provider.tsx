@@ -1,8 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ErroreValidazione } from '@/data/api';
-import { indirizzoApp, supabase } from '@/data/supabase';
+import { indirizzoApp, orologioPronto, supabase } from '@/data/supabase';
 
 interface AuthContextValue {
   /** null = ancora in caricamento */
@@ -11,6 +11,8 @@ interface AuthContextValue {
   isAdmin: boolean;
   /** true quando l'utente arriva dal link "reimposta password" dell'email */
   recuperoPassword: boolean;
+  /** scarto dell'orologio del dispositivo in minuti (0 se corretto) */
+  scartoMinuti: number;
   login: (email: string, password: string) => Promise<void>;
   registrati: (email: string, password: string) => Promise<void>;
   recuperaPassword: (email: string) => Promise<void>;
@@ -42,36 +44,61 @@ export function AuthProvider({ children }: { children: (isAdmin: boolean) => Rea
   const [pronto, setPronto] = useState(false);
   const [recuperoPassword, setRecuperoPassword] = useState(false);
 
+  const [scartoMinuti, setScartoMinuti] = useState(0);
+  const ultimaVerifica = useRef(0);
+  const utenteVerificato = useRef<string | null>(null);
+
+  /** Chiede al server se l'utente è amministratore. Vale solo la risposta all'ultima domanda. */
   const verificaAdmin = useCallback(async (s: Session | null) => {
+    const id = ++ultimaVerifica.current;
     if (!s) {
+      utenteVerificato.current = null;
       setIsAdmin(false);
       return false;
     }
     const { data, error } = await supabase.rpc('is_admin');
-    const ok = !error && data === true;
-    setIsAdmin(ok);
-    return ok;
+    if (id !== ultimaVerifica.current) return data === true; // nel frattempo è arrivata una verifica più recente
+    if (error) return false; // errore di rete o sessione in rinnovo: non cambiamo lo stato
+    utenteVerificato.current = s.user.id;
+    setIsAdmin(data === true);
+    return data === true;
   }, []);
 
   useEffect(() => {
-    supabase.auth
-      .getSession()
-      .then(async ({ data }) => {
+    let attivo = true;
+    // Prima si misura l'orologio, poi si legge la sessione salvata.
+    orologioPronto
+      .then(async (scarto) => {
+        if (attivo) setScartoMinuti(Math.round(scarto / 60000));
+        const { data } = await supabase.auth.getSession();
+        if (!attivo) return;
         setSession(data.session);
         await verificaAdmin(data.session);
       })
-      .finally(() => setPronto(true));
+      .finally(() => attivo && setPronto(true));
     const { data: sub } = supabase.auth.onAuthStateChange((evento, s) => {
       setSession(s);
       if (evento === 'PASSWORD_RECOVERY') setRecuperoPassword(true);
+      if (evento === 'SIGNED_OUT') {
+        utenteVerificato.current = null;
+        ultimaVerifica.current++;
+        setIsAdmin(false);
+        return;
+      }
+      // Il rinnovo del token non cambia chi è l'utente: niente nuova verifica.
+      if (evento === 'TOKEN_REFRESHED' || (s && s.user.id === utenteVerificato.current)) return;
       // Non attendere qui dentro: le chiamate al database vanno fatte fuori dal callback.
       setTimeout(() => void verificaAdmin(s), 0);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      attivo = false;
+      sub.subscription.unsubscribe();
+    };
   }, [verificaAdmin]);
 
   const login = useCallback(
     async (email: string, password: string) => {
+      await orologioPronto;
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw new ErroreValidazione(traduci(error.message));
       if (!(await verificaAdmin(data.session))) {
@@ -80,6 +107,8 @@ export function AuthProvider({ children }: { children: (isAdmin: boolean) => Rea
           'Questo account non è abilitato come amministratore. Chiedi a un amministratore di aggiungere la tua email.',
         );
       }
+      utenteVerificato.current = data.session?.user.id ?? null;
+      setIsAdmin(true);
     },
     [verificaAdmin],
   );
@@ -116,16 +145,18 @@ export function AuthProvider({ children }: { children: (isAdmin: boolean) => Rea
       email: session?.user.email ?? null,
       isAdmin,
       recuperoPassword,
+      scartoMinuti,
       login,
       registrati,
       recuperaPassword,
       impostaNuovaPassword,
       logout: async () => {
         await supabase.auth.signOut();
+        utenteVerificato.current = null;
         setIsAdmin(false);
       },
     }),
-    [pronto, session, isAdmin, recuperoPassword, login, registrati, recuperaPassword, impostaNuovaPassword],
+    [pronto, session, isAdmin, recuperoPassword, scartoMinuti, login, registrati, recuperaPassword, impostaNuovaPassword],
   );
 
   return <AuthContext.Provider value={value}>{children(isAdmin)}</AuthContext.Provider>;

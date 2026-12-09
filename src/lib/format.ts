@@ -21,7 +21,7 @@ export function formatInt(value: number): string {
 
 /** Data odierna in formato ISO locale (YYYY-MM-DD). */
 export function today(): string {
-  return toIsoDate(new Date());
+  return toIsoDate(new Date(Date.now())); // Date.now() è corretto per l'orologio sfasato (data/orologio.ts)
 }
 
 export function toIsoDate(d: Date): string {
