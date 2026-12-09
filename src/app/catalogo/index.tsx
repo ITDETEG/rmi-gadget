@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, useWindowDimensions } from 'react-native';
+import { FlatList, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { GadgetFoto } from '@/components/gadget-foto';
 import { Badge, EmptyState, Loading, Row, T, WebSearch } from '@/components/ui';
@@ -67,7 +67,14 @@ export default function Catalogo() {
                 padding: Spacing.three,
                 gap: Spacing.two,
               })}>
-              <GadgetFoto foto={g.foto} nome={g.nome} />
+              <View>
+                <GadgetFoto foto={g.foto} nome={g.nome} />
+                {g.foto_extra.length > 0 ? (
+                  <View style={{ position: 'absolute', right: 6, bottom: 6 }}>
+                    <Badge label={`${g.foto_extra.length + 1} foto`} />
+                  </View>
+                ) : null}
+              </View>
               <T variant="headline" numberOfLines={2}>
                 {g.nome}
               </T>

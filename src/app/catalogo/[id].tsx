@@ -1,8 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 
-import { GadgetFoto } from '@/components/gadget-foto';
+import { FotoGalleria } from '@/components/foto-galleria';
 import { Badge, Button, Card, Field, Loading, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { createRichiesta, getArticoloCatalogo } from '@/data/api';
@@ -48,11 +48,7 @@ export default function ProdottoCatalogo() {
       <Stack.Screen options={{ title: g.nome }} />
       <Screen>
         <Card style={{ gap: Spacing.two }}>
-          {g.foto ? (
-            <View style={{ width: '100%', maxWidth: 360, alignSelf: 'center' }}>
-              <GadgetFoto foto={g.foto} nome={g.nome} />
-            </View>
-          ) : null}
+          <FotoGalleria foto={[g.foto, ...g.foto_extra]} nome={g.nome} />
           <T variant="title">{g.nome}</T>
           {g.categoria ? <T secondary>{g.categoria}</T> : null}
           <Row style={{ justifyContent: 'space-between' }}>

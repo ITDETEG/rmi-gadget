@@ -22,6 +22,8 @@ await db.exec(`
     ('${ESTRANEO}', 'curioso@example.com', now());
 `);
 await db.exec(readFileSync(new URL('../migrations/0001_gadget_rmi.sql', import.meta.url), 'utf8'));
+for (const f of ['0003_ora_server.sql', '0004_foto_multiple.sql'])
+  await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8'));
 await db.exec(`insert into public.admin_email (email) values ('itdetf35eglinafb@gmail.com');`);
 
 async function come(ruolo, uid, sql, params = []) {
@@ -135,4 +137,10 @@ await admin(`update public.impostazioni set valore = 'EUR' where chiave = 'valut
 assert.equal((await admin(`select valore from public.impostazioni where chiave = 'valuta'`)).rows[0].valore, 'EUR');
 
 assert.equal(await val(anon('select public.valuta()')), 'EUR');
+// Foto multiple
+await admin(`update public.gadget set foto = 'a.jpg', foto_extra = array['b.jpg','c.jpg'] where id = $1`, [g]);
+assert.deepEqual((await anon('select foto_extra from public.catalogo()')).rows[0].foto_extra, ['b.jpg', 'c.jpg']);
+assert.deepEqual((await admin('select foto_extra from public.gadget_scorte where id = $1', [g])).rows[0].foto_extra, ['b.jpg', 'c.jpg']);
+await assert.rejects(admin(`update public.gadget set foto_extra = array['1','2','3','4','5','6','7','8'] where id = $1`, [g]), /check/);
+assert.ok(Number(await val(anon('select public.ora_server()'))) > 1.7e12);
 console.log('SCHEMA SUPABASE: TUTTI I TEST OK');

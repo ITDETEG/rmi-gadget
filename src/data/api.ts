@@ -91,6 +91,7 @@ function mapGadget<T extends Record<string, unknown>>(r: T) {
     visibile_catalogo: b(r.visibile_catalogo),
     archiviato: b(r.archiviato),
     foto: (r.foto as string) ?? '',
+    foto_extra: Array.isArray(r.foto_extra) ? (r.foto_extra as string[]) : [],
     giacenza: n(r.giacenza),
     in_prestito: n(r.in_prestito),
   } as unknown as GadgetConScorta;
@@ -139,6 +140,7 @@ export type GadgetInput = Pick<
   | 'soglia_minima'
   | 'visibile_catalogo'
   | 'foto'
+  | 'foto_extra'
 >;
 
 function validaGadget(g: GadgetInput) {
@@ -167,15 +169,21 @@ async function eliminaFotoVecchia(db: Backend, url: string) {
   await db.storage.from('foto').remove([decodeURIComponent(url.slice(i + marker.length))]);
 }
 
-/** La foto viene passata come data URI se è nuova, come URL se è invariata, '' se rimossa. */
-async function risolviFoto(db: Backend, gadgetId: number, foto: string, precedente: string): Promise<string> {
-  if (foto.startsWith('data:')) {
-    const url = await caricaFoto(db, gadgetId, foto);
-    if (precedente) await eliminaFotoVecchia(db, precedente).catch(() => {});
-    return url;
-  }
-  if (!foto && precedente) await eliminaFotoVecchia(db, precedente).catch(() => {});
-  return foto;
+/**
+ * Salva l'elenco di foto: carica quelle nuove (data URI), tiene quelle già online (URL)
+ * ed elimina dallo storage quelle tolte. Restituisce copertina e foto aggiuntive.
+ */
+async function salvaFoto(
+  db: Backend,
+  gadgetId: number,
+  elenco: string[],
+  precedenti: string[],
+): Promise<{ foto: string; foto_extra: string[] }> {
+  const finali: string[] = [];
+  for (const f of elenco.filter(Boolean)) finali.push(f.startsWith('data:') ? await caricaFoto(db, gadgetId, f) : f);
+  for (const vecchia of precedenti.filter(Boolean))
+    if (!finali.includes(vecchia)) await eliminaFotoVecchia(db, vecchia).catch(() => {});
+  return { foto: finali[0] ?? '', foto_extra: finali.slice(1) };
 }
 
 export async function createGadget(
@@ -187,7 +195,7 @@ export async function createGadget(
   validaGadget(g);
   if (!Number.isInteger(quantitaIniziale) || quantitaIniziale < 0)
     throw new ErroreValidazione('La quantità iniziale deve essere un numero intero ≥ 0.');
-  const { foto, ...resto } = g;
+  const { foto, foto_extra, ...resto } = g;
   const id = Number(
     controlla(
       await db.rpc('crea_gadget', {
@@ -197,17 +205,20 @@ export async function createGadget(
       }),
     ),
   );
-  if (foto) {
-    const url = await risolviFoto(db, id, foto, '');
-    controlla(await db.from('gadget').update({ foto: url }).eq('id', id));
-  }
+  const elenco = [foto, ...foto_extra].filter(Boolean);
+  if (elenco.length) controlla(await db.from('gadget').update(await salvaFoto(db, id, elenco, [])).eq('id', id));
   return id;
 }
 
 export async function updateGadget(db: Backend, id: number, g: GadgetInput): Promise<void> {
   validaGadget(g);
   const prima = await getGadget(db, id);
-  const foto = await risolviFoto(db, id, g.foto, prima?.foto ?? '');
+  const foto = await salvaFoto(
+    db,
+    id,
+    [g.foto, ...g.foto_extra],
+    prima ? [prima.foto, ...prima.foto_extra] : [],
+  );
   controlla(
     await db
       .from('gadget')
@@ -220,7 +231,7 @@ export async function updateGadget(db: Backend, id: number, g: GadgetInput): Pro
         prezzo_vendita: g.prezzo_vendita,
         soglia_minima: g.soglia_minima,
         visibile_catalogo: !!g.visibile_catalogo,
-        foto,
+        ...foto,
       })
       .eq('id', id),
   );
@@ -394,12 +405,18 @@ export interface ArticoloCatalogo {
   categoria: string;
   prezzo_vendita: number;
   foto: string;
+  foto_extra: string[];
   stato: 'disponibile' | 'ultimi' | 'esaurito';
 }
 
 export async function listCatalogo(db: Backend): Promise<ArticoloCatalogo[]> {
   const rows = controlla(await db.rpc('catalogo')) as Record<string, unknown>[] | null;
-  return (rows ?? []).map((r) => ({ ...(r as unknown as ArticoloCatalogo), id: n(r.id), prezzo_vendita: n(r.prezzo_vendita) }));
+  return (rows ?? []).map((r) => ({
+    ...(r as unknown as ArticoloCatalogo),
+    id: n(r.id),
+    prezzo_vendita: n(r.prezzo_vendita),
+    foto_extra: Array.isArray(r.foto_extra) ? (r.foto_extra as string[]) : [],
+  }));
 }
 
 export async function getArticoloCatalogo(db: Backend, id: number): Promise<ArticoloCatalogo | null> {

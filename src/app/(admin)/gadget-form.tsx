@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
-import { GadgetFoto } from '@/components/gadget-foto';
+import { FotoEditor } from '@/components/foto-galleria';
 import { Button, Card, Chips, DateField, Field, HeaderButton, Row, Screen, SectionTitle, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { createGadget, getGadget, listCategorie, updateGadget } from '@/data/api';
@@ -11,7 +11,7 @@ import { useAzione } from '@/hooks/use-azione';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useQuery } from '@/hooks/use-query';
 import { avviso } from '@/lib/dialog';
-import { scegliFoto } from '@/lib/foto';
+import { MAX_FOTO, scegliFoto } from '@/lib/foto';
 import { formatMoney, numberToInput, parseNumber, today } from '@/lib/format';
 import { useData } from '@/providers/data-provider';
 
@@ -35,14 +35,14 @@ export default function GadgetForm() {
   const [catalogo, setCatalogo] = useState(true);
   const [quantita, setQuantita] = useState('');
   const [data, setData] = useState(today());
-  const [foto, setFoto] = useState('');
+  const [foto, setFoto] = useState<string[]>([]);
   const [caricaFoto, setCaricaFoto] = useState(false);
 
   async function prendiFoto(origine: 'galleria' | 'fotocamera') {
     setCaricaFoto(true);
     try {
-      const f = await scegliFoto(origine);
-      if (f) setFoto(f);
+      const nuove = await scegliFoto(origine, MAX_FOTO - foto.length);
+      if (nuove.length) setFoto((prima) => [...prima, ...nuove].slice(0, MAX_FOTO));
     } catch (e) {
       avviso('Foto non caricata', e instanceof Error ? e.message : String(e));
     } finally {
@@ -60,7 +60,7 @@ export default function GadgetForm() {
     setPrezzo(numberToInput(esistente.prezzo_vendita));
     setSoglia(String(esistente.soglia_minima));
     setCatalogo(!!esistente.visibile_catalogo);
-    setFoto(esistente.foto ?? '');
+    setFoto([esistente.foto, ...(esistente.foto_extra ?? [])].filter(Boolean));
   }, [esistente]);
 
   const costoN = costo ? parseNumber(costo) : 0;
@@ -78,7 +78,8 @@ export default function GadgetForm() {
       prezzo_vendita: prezzoN,
       soglia_minima: sogliaN,
       visibile_catalogo: catalogo ? 1 : 0,
-      foto,
+      foto: foto[0] ?? '',
+      foto_extra: foto.slice(1),
     };
     const ok = await esegui(async (db) => {
       if (modifica) await updateGadget(db, Number(id), input);
@@ -97,25 +98,32 @@ export default function GadgetForm() {
         }}
       />
       <Screen>
-        <Card style={{ marginBottom: Spacing.three }}>
-          <Row gap={Spacing.three} style={{ alignItems: 'flex-start' }}>
-            <GadgetFoto foto={foto} nome={nome || '?'} size={104} />
-            <View style={{ flex: 1, gap: Spacing.two }}>
-              <T variant="headline">Foto</T>
+        <Card style={{ marginBottom: Spacing.three, gap: Spacing.two }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T variant="headline">Foto</T>
+            <T variant="caption" secondary>
+              {foto.length}/{MAX_FOTO}
+            </T>
+          </Row>
+          <FotoEditor foto={foto} onChange={setFoto} nome={nome || 'gadget'} />
+          {foto.length < MAX_FOTO ? (
+            <Row style={{ flexWrap: 'wrap' }}>
               <Button
-                title={foto ? 'Cambia dalla galleria' : 'Scegli dalla galleria'}
+                style={{ flexGrow: 1 }}
+                title={foto.length ? 'Aggiungi dalla galleria' : 'Scegli dalla galleria'}
                 variant="secondary"
                 loading={caricaFoto}
                 onPress={() => prendiFoto('galleria')}
               />
               {Platform.OS !== 'web' ? (
-                <Button title="Scatta una foto" variant="secondary" disabled={caricaFoto} onPress={() => prendiFoto('fotocamera')} />
+                <Button style={{ flexGrow: 1 }} title="Scatta una foto" variant="secondary" disabled={caricaFoto} onPress={() => prendiFoto('fotocamera')} />
               ) : null}
-              {foto ? <Button title="Rimuovi foto" variant="ghost" onPress={() => setFoto('')} /> : null}
-            </View>
-          </Row>
-          <T variant="caption" secondary style={{ marginTop: Spacing.two }}>
-            Viene ridotta intera, senza ritagli, e centrata su fondo bianco, così occupa poco spazio. Compare nel catalogo e in magazzino.
+            </Row>
+          ) : null}
+          <T variant="caption" secondary>
+            Fino a {MAX_FOTO} foto, anche più di una alla volta. La prima è la copertina che compare nel catalogo e in
+            magazzino: tocca una foto per cambiarla, spostarla o rimuoverla. Ogni foto viene ridotta intera, senza
+            ritagli, su fondo bianco.
           </T>
         </Card>
 

@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
+import { FotoGalleria } from '@/components/foto-galleria';
 import { GadgetFoto } from '@/components/gadget-foto';
 import { MovimentoRow, statoScorta } from '@/components/rows';
 import { Badge, Button, Card, Divider, HeaderButton, Loading, Row, Screen, SectionTitle, StatTile, T } from '@/components/ui';
@@ -99,6 +100,11 @@ export default function DettaglioGadget() {
             </T>
           </View>
         </Row>
+        {g.foto_extra.length > 0 ? (
+          <View style={{ marginVertical: Spacing.two }}>
+            <FotoGalleria foto={[g.foto, ...g.foto_extra]} nome={g.nome} maxLato={320} />
+          </View>
+        ) : null}
         <Row gap={Spacing.two} style={{ flexWrap: 'wrap' }}>
           <Badge label={stato.label} tone={stato.tone} />
           <Badge label={`Soglia minima ${g.soglia_minima}`} />

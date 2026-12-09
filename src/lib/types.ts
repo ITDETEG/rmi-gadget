@@ -12,7 +12,8 @@ export interface Gadget {
   prezzo_vendita: number;
   soglia_minima: number;
   visibile_catalogo: number; // 0/1
-  foto: string; // data URI JPEG, '' se assente
+  foto: string; // copertina: URL (o data URI se appena scelta), '' se assente
+  foto_extra: string[]; // altre foto, nell'ordine scelto
   archiviato: number; // 0/1
   creato_il: string;
 }
