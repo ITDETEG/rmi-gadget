@@ -15,3 +15,6 @@ create policy foto_admin_eliminazione on storage.objects for delete to authentic
 
 -- Le nuove richieste arrivano subito al pannello admin aperto (le RLS limitano gli eventi agli amministratori).
 alter publication supabase_realtime add table public.richieste;
+
+-- Primo amministratore (gli altri si abilitano dall'app: Impostazioni → Amministratori).
+insert into public.admin_email (email) values ('itf35eglinafb@gmail.com') on conflict do nothing;
